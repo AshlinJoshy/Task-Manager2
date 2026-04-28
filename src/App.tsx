@@ -1,0 +1,139 @@
+import { useState, useCallback } from 'react';
+import type { Task, FilterDate } from './types';
+import { useTaskManager } from './hooks/useTaskManager';
+import Sidebar from './components/Sidebar';
+import ProjectBoard from './components/ProjectBoard';
+import FilterBar from './components/FilterBar';
+import TaskModal from './components/TaskModal';
+import { matchesDateFilter } from './utils/dateUtils';
+
+export default function App() {
+  const {
+    projects,
+    tasks,
+    filters,
+    activeProjectId,
+    OTHER_PROJECT_ID,
+    setFilters,
+    setActiveProjectId,
+    addProject,
+    deleteProject,
+    addTask,
+    updateTask,
+    deleteTask,
+    completeTask,
+    uncompleteTask,
+    reorderTasks,
+    moveTask,
+  } = useTaskManager();
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [addingToProject, setAddingToProject] = useState<string | undefined>(undefined);
+
+  const openAddModal = useCallback((projectId: string) => {
+    setEditingTask(null);
+    setAddingToProject(projectId);
+    setModalOpen(true);
+  }, []);
+
+  const openEditModal = useCallback((task: Task) => {
+    setEditingTask(task);
+    setAddingToProject(undefined);
+    setModalOpen(true);
+  }, []);
+
+  const closeModal = useCallback(() => {
+    setModalOpen(false);
+    setEditingTask(null);
+    setAddingToProject(undefined);
+  }, []);
+
+  const handleSaveTask = useCallback(
+    (data: Parameters<typeof addTask>[0]) => {
+      if (editingTask) {
+        updateTask(editingTask.id, data);
+      } else {
+        addTask(data);
+      }
+    },
+    [editingTask, addTask, updateTask]
+  );
+
+  const handleDeleteTask = useCallback(
+    (id: string) => {
+      if (window.confirm('Delete this task?')) deleteTask(id);
+    },
+    [deleteTask]
+  );
+
+  const dateFilter: FilterDate = activeProjectId ? 'all' : filters.date;
+
+  // Compute filter counts
+  const visibleTasks = tasks.filter(t => {
+    const inProject = activeProjectId ? t.projectId === activeProjectId : true;
+    if (!inProject) return false;
+    if (!matchesDateFilter(t.dueDate, dateFilter)) return false;
+    if (filters.status === 'active' && t.completed) return false;
+    if (filters.status === 'completed' && !t.completed) return false;
+    if (filters.priority !== 'all' && t.priority !== filters.priority) return false;
+    if (filters.category !== 'all' && t.category !== filters.category) return false;
+    return true;
+  });
+
+  const totalForScope = tasks.filter(t => {
+    const inProject = activeProjectId ? t.projectId === activeProjectId : true;
+    if (!inProject) return false;
+    if (!matchesDateFilter(t.dueDate, dateFilter)) return false;
+    return true;
+  });
+
+  return (
+    <div className="flex h-screen bg-gray-50 overflow-hidden">
+      <Sidebar
+        projects={projects}
+        tasks={tasks}
+        activeProjectId={activeProjectId}
+        onSelectProject={setActiveProjectId}
+        onAddProject={(name, color) => addProject(name, color)}
+        onDeleteProject={deleteProject}
+        activeFilter={dateFilter}
+        onFilterChange={f => setFilters(prev => ({ ...prev, date: f }))}
+        otherProjectId={OTHER_PROJECT_ID}
+      />
+
+      <main className="flex flex-col flex-1 overflow-hidden">
+        <FilterBar
+          filters={filters}
+          onFiltersChange={setFilters}
+          totalCount={totalForScope.length}
+          filteredCount={visibleTasks.length}
+        />
+        <ProjectBoard
+          projects={projects}
+          tasks={tasks}
+          filters={filters}
+          dateFilter={dateFilter}
+          activeProjectId={activeProjectId}
+          onAddTask={openAddModal}
+          onComplete={completeTask}
+          onUncomplete={uncompleteTask}
+          onEdit={openEditModal}
+          onDelete={handleDeleteTask}
+          onReorderTasks={reorderTasks}
+          onMoveTask={moveTask}
+        />
+      </main>
+
+      {modalOpen && (
+        <TaskModal
+          task={editingTask}
+          projects={projects}
+          defaultProjectId={addingToProject ?? activeProjectId ?? projects[0]?.id}
+          onSave={handleSaveTask}
+          onClose={closeModal}
+        />
+      )}
+    </div>
+  );
+}
