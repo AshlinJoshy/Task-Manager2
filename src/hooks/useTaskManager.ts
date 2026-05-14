@@ -1,7 +1,9 @@
 import { useState, useCallback, useEffect } from 'react';
+import { format } from 'date-fns';
 import type { Task, Project, Priority, Category, Filters } from '../types';
 
 const OTHER_PROJECT_ID = 'other';
+export const SCHEDULED_LIST_COLOR = '#8b5cf6';
 
 const DEFAULT_PROJECTS: Project[] = [
   {
@@ -56,6 +58,42 @@ export function useTaskManager() {
     });
   }, []);
 
+  // Daily reset for scheduled lists: at each list's scheduledTime, uncomplete its tasks
+  useEffect(() => {
+    function checkAndReset() {
+      const now = new Date();
+      const today = format(now, 'yyyy-MM-dd');
+      const currentTime = format(now, 'HH:mm');
+      const listsToReset: string[] = [];
+
+      setProjects(prev =>
+        prev.map(p => {
+          if (!p.isScheduled || !p.scheduledTime) return p;
+          if (p.lastResetDate === today) return p;
+          if (currentTime >= p.scheduledTime) {
+            listsToReset.push(p.id);
+            return { ...p, lastResetDate: today };
+          }
+          return p;
+        })
+      );
+
+      if (listsToReset.length > 0) {
+        setTasks(prev =>
+          prev.map(t =>
+            listsToReset.includes(t.projectId) && t.completed
+              ? { ...t, completed: false, completedAt: null }
+              : t
+          )
+        );
+      }
+    }
+
+    checkAndReset();
+    const interval = setInterval(checkAndReset, 30_000);
+    return () => clearInterval(interval);
+  }, []);
+
   const addProject = useCallback((name: string, color: string) => {
     const newProject: Project = {
       id: generateId(),
@@ -63,6 +101,21 @@ export function useTaskManager() {
       color,
       order: Date.now(),
       createdAt: new Date().toISOString(),
+    };
+    setProjects(prev => [...prev, newProject]);
+    return newProject;
+  }, []);
+
+  const addScheduledList = useCallback((name: string, scheduledTime: string) => {
+    const newProject: Project = {
+      id: generateId(),
+      name,
+      color: SCHEDULED_LIST_COLOR,
+      order: Date.now(),
+      createdAt: new Date().toISOString(),
+      isScheduled: true,
+      scheduledTime,
+      lastResetDate: null,
     };
     setProjects(prev => [...prev, newProject]);
     return newProject;
@@ -175,6 +228,7 @@ export function useTaskManager() {
     setFilters,
     setActiveProjectId,
     addProject,
+    addScheduledList,
     updateProject,
     deleteProject,
     reorderProjects,

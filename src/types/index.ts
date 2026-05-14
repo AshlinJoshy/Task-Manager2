@@ -21,6 +21,9 @@ export interface Project {
   color: string;
   order: number;
   createdAt: string;
+  isScheduled?: boolean;
+  scheduledTime?: string | null; // "HH:MM" 24-hour format
+  lastResetDate?: string | null; // YYYY-MM-DD of last daily reset
 }
 
 export type FilterDate = 'all' | 'today' | 'tomorrow' | 'this_week' | 'overdue' | 'unscheduled';
