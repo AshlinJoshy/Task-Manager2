@@ -31,6 +31,7 @@ export type FilterDate = 'all' | 'today' | 'tomorrow' | 'this_week' | 'overdue' 
 export type FilterPriority = 'all' | Priority;
 export type FilterCategory = 'all' | Category;
 export type FilterStatus = 'all' | 'active' | 'completed';
+export type ViewMode = 'list' | 'week';
 
 export interface Filters {
   date: FilterDate;

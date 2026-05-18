@@ -1,8 +1,9 @@
 import { useState, useCallback } from 'react';
-import type { Task, FilterDate } from './types';
+import type { Task, FilterDate, ViewMode } from './types';
 import { useTaskManager } from './hooks/useTaskManager';
 import Sidebar from './components/Sidebar';
 import ProjectBoard from './components/ProjectBoard';
+import WeekView from './components/WeekView';
 import FilterBar from './components/FilterBar';
 import TaskModal from './components/TaskModal';
 import { matchesDateFilter } from './utils/dateUtils';
@@ -31,6 +32,7 @@ export default function App() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [addingToProject, setAddingToProject] = useState<string | undefined>(undefined);
+  const [view, setView] = useState<ViewMode>('list');
 
   const openAddModal = useCallback((projectId: string) => {
     setEditingTask(null);
@@ -105,26 +107,46 @@ export default function App() {
       />
 
       <main className="flex flex-col flex-1 overflow-hidden">
-        <FilterBar
-          filters={filters}
-          onFiltersChange={setFilters}
-          totalCount={totalForScope.length}
-          filteredCount={visibleTasks.length}
-        />
-        <ProjectBoard
-          projects={projects}
-          tasks={tasks}
-          filters={filters}
-          dateFilter={dateFilter}
-          activeProjectId={activeProjectId}
-          onAddTask={openAddModal}
-          onComplete={completeTask}
-          onUncomplete={uncompleteTask}
-          onEdit={openEditModal}
-          onDelete={handleDeleteTask}
-          onReorderTasks={reorderTasks}
-          onMoveTask={moveTask}
-        />
+        {view === 'list' ? (
+          <>
+            <FilterBar
+              filters={filters}
+              onFiltersChange={setFilters}
+              totalCount={totalForScope.length}
+              filteredCount={visibleTasks.length}
+            />
+            <ProjectBoard
+              projects={projects}
+              tasks={tasks}
+              filters={filters}
+              dateFilter={dateFilter}
+              activeProjectId={activeProjectId}
+              view={view}
+              onViewChange={setView}
+              onAddTask={openAddModal}
+              onComplete={completeTask}
+              onUncomplete={uncompleteTask}
+              onEdit={openEditModal}
+              onDelete={handleDeleteTask}
+              onReorderTasks={reorderTasks}
+              onMoveTask={moveTask}
+            />
+          </>
+        ) : (
+          <WeekView
+            tasks={tasks}
+            projects={projects}
+            filters={filters}
+            view={view}
+            onViewChange={setView}
+            onEdit={openEditModal}
+            onComplete={completeTask}
+            onUncomplete={uncompleteTask}
+            onDelete={handleDeleteTask}
+            onUpdateTask={updateTask}
+            onAddTask={openAddModal}
+          />
+        )}
       </main>
 
       {modalOpen && (

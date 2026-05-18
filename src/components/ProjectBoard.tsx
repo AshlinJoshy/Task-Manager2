@@ -9,10 +9,11 @@ import {
 } from '@dnd-kit/core';
 import type { DragEndEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core';
 import { arrayMove } from '@dnd-kit/sortable';
-import type { Task, Project, Filters, FilterDate } from '../types';
+import type { Task, Project, Filters, FilterDate, ViewMode } from '../types';
 import { matchesDateFilter } from '../utils/dateUtils';
 import ProjectColumn from './ProjectColumn';
 import TaskCard from './TaskCard';
+import ViewToggle from './ViewToggle';
 
 interface ProjectBoardProps {
   projects: Project[];
@@ -20,6 +21,8 @@ interface ProjectBoardProps {
   filters: Filters;
   dateFilter: FilterDate;
   activeProjectId: string | null;
+  view: ViewMode;
+  onViewChange: (v: ViewMode) => void;
   onAddTask: (projectId: string) => void;
   onComplete: (id: string) => void;
   onUncomplete: (id: string) => void;
@@ -35,6 +38,8 @@ export default function ProjectBoard({
   filters,
   dateFilter,
   activeProjectId,
+  view,
+  onViewChange,
   onAddTask,
   onComplete,
   onUncomplete,
@@ -173,12 +178,15 @@ export default function ProjectBoard({
             </span>
           )}
         </div>
-        <button
-          onClick={() => onAddTask(activeProjectId ?? projects[0]?.id)}
-          className="flex items-center gap-1.5 bg-blue-500 text-white text-sm font-medium px-3 py-2 rounded-lg hover:bg-blue-600 transition"
-        >
-          <span className="text-base leading-none">+</span> New Task
-        </button>
+        <div className="flex items-center gap-2">
+          <ViewToggle view={view} onChange={onViewChange} />
+          <button
+            onClick={() => onAddTask(activeProjectId ?? projects[0]?.id)}
+            className="flex items-center gap-1.5 bg-blue-500 text-white text-sm font-medium px-3 py-2 rounded-lg hover:bg-blue-600 transition"
+          >
+            <span className="text-base leading-none">+</span> New Task
+          </button>
+        </div>
       </div>
 
       {/* Board columns */}
