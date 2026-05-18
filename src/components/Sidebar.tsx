@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Project, Task, FilterDate } from '../types';
+import { formatScheduledTime, formatRepeatDays } from '../utils/dateUtils';
 
 const PROJECT_COLORS = [
   '#4f6ef7', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6',
@@ -12,7 +13,7 @@ interface SidebarProps {
   activeProjectId: string | null;
   onSelectProject: (id: string | null) => void;
   onAddProject: (name: string, color: string) => void;
-  onAddScheduledList: (name: string, scheduledTime: string) => void;
+  onAddScheduledList: (name: string, scheduledTime: string, repeatDays?: number[]) => void;
   onDeleteProject: (id: string) => void;
   activeFilter: FilterDate;
   onFilterChange: (f: FilterDate) => void;
@@ -28,13 +29,16 @@ const DATE_FILTERS: { label: string; value: FilterDate; icon: string }[] = [
   { label: 'Unscheduled', value: 'unscheduled', icon: '📌' },
 ];
 
-function formatTimeDisplay(time: string): string {
-  const [hStr, mStr] = time.split(':');
-  const h = parseInt(hStr, 10);
-  const m = parseInt(mStr, 10);
-  const period = h >= 12 ? 'PM' : 'AM';
-  const display = h === 0 ? 12 : h > 12 ? h - 12 : h;
-  return `${display}:${m.toString().padStart(2, '0')} ${period}`;
+const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+const WEEKDAYS = [1, 2, 3, 4, 5];
+const WEEKENDS = [0, 6];
+
+function sameDays(a: number[], b: number[]): boolean {
+  if (a.length !== b.length) return false;
+  const sa = [...a].sort();
+  const sb = [...b].sort();
+  return sa.every((v, i) => v === sb[i]);
 }
 
 export default function Sidebar({
@@ -55,7 +59,14 @@ export default function Sidebar({
   const [addingScheduled, setAddingScheduled] = useState(false);
   const [scheduledName, setScheduledName] = useState('');
   const [scheduledTime, setScheduledTime] = useState('09:00');
+  const [scheduledDays, setScheduledDays] = useState<number[]>(ALL_DAYS);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+
+  function toggleDay(day: number) {
+    setScheduledDays(prev =>
+      prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day]
+    );
+  }
 
   const activeTasks = tasks.filter(t => !t.completed);
 
@@ -95,10 +106,11 @@ export default function Sidebar({
 
   function handleAddScheduled() {
     const name = scheduledName.trim();
-    if (!name) return;
-    onAddScheduledList(name, scheduledTime);
+    if (!name || scheduledDays.length === 0) return;
+    onAddScheduledList(name, scheduledTime, scheduledDays);
     setScheduledName('');
     setScheduledTime('09:00');
+    setScheduledDays(ALL_DAYS);
     setAddingScheduled(false);
   }
 
@@ -163,7 +175,47 @@ export default function Sidebar({
                 placeholder="List name…"
                 className="w-full text-sm border border-purple-200 rounded px-2 py-1.5 mb-2 outline-none focus:border-purple-400"
               />
-              <label className="block text-xs font-medium text-purple-600 mb-1">Repeat daily at</label>
+
+              <label className="block text-xs font-medium text-purple-600 mb-1">Repeat on</label>
+              <div className="flex gap-1 mb-1.5">
+                {(['Daily', 'Weekdays', 'Weekends'] as const).map(preset => {
+                  const days =
+                    preset === 'Daily' ? ALL_DAYS :
+                    preset === 'Weekdays' ? WEEKDAYS : WEEKENDS;
+                  const active = sameDays(scheduledDays, days);
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setScheduledDays(days)}
+                      className={`flex-1 text-[10px] font-medium rounded px-1 py-1 transition ${
+                        active
+                          ? 'bg-purple-500 text-white'
+                          : 'bg-white text-purple-600 border border-purple-200 hover:bg-purple-100'
+                      }`}
+                    >{preset}</button>
+                  );
+                })}
+              </div>
+              <div className="flex gap-1 mb-2">
+                {DAY_LETTERS.map((letter, idx) => {
+                  const active = scheduledDays.includes(idx);
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => toggleDay(idx)}
+                      className={`flex-1 text-xs font-semibold rounded py-1 transition ${
+                        active
+                          ? 'bg-purple-500 text-white'
+                          : 'bg-white text-purple-400 border border-purple-200 hover:bg-purple-100'
+                      }`}
+                    >{letter}</button>
+                  );
+                })}
+              </div>
+
+              <label className="block text-xs font-medium text-purple-600 mb-1">At time</label>
               <input
                 type="time"
                 value={scheduledTime}
@@ -173,7 +225,8 @@ export default function Sidebar({
               <div className="flex gap-2">
                 <button
                   onClick={handleAddScheduled}
-                  className="flex-1 text-xs bg-purple-500 text-white rounded px-2 py-1 hover:bg-purple-600"
+                  disabled={scheduledDays.length === 0}
+                  className="flex-1 text-xs bg-purple-500 text-white rounded px-2 py-1 hover:bg-purple-600 disabled:opacity-40 disabled:cursor-not-allowed"
                 >Add</button>
                 <button
                   onClick={() => setAddingScheduled(false)}
@@ -203,7 +256,7 @@ export default function Sidebar({
                     <span className="block truncate">{project.name}</span>
                     {project.scheduledTime && (
                       <span className="block text-[10px] font-normal text-purple-400 leading-tight">
-                        Daily · {formatTimeDisplay(project.scheduledTime)}
+                        {formatRepeatDays(project.repeatDays)} · {formatScheduledTime(project.scheduledTime)}
                       </span>
                     )}
                   </span>

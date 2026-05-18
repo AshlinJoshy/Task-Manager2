@@ -23,6 +23,7 @@ export interface Project {
   createdAt: string;
   isScheduled?: boolean;
   scheduledTime?: string | null; // "HH:MM" 24-hour format
+  repeatDays?: number[]; // 0=Sun..6=Sat. undefined or all 7 = every day
   lastResetDate?: string | null; // YYYY-MM-DD of last daily reset
 }
 

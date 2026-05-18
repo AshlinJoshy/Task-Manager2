@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { format } from 'date-fns';
 import type { Task, Project, Priority, Category, Filters } from '../types';
+import { repeatMatchesToday } from '../utils/dateUtils';
 
 const OTHER_PROJECT_ID = 'other';
 export const SCHEDULED_LIST_COLOR = '#8b5cf6';
@@ -70,6 +71,7 @@ export function useTaskManager() {
         prev.map(p => {
           if (!p.isScheduled || !p.scheduledTime) return p;
           if (p.lastResetDate === today) return p;
+          if (!repeatMatchesToday(p.repeatDays, now)) return p;
           if (currentTime >= p.scheduledTime) {
             listsToReset.push(p.id);
             return { ...p, lastResetDate: today };
@@ -106,20 +108,24 @@ export function useTaskManager() {
     return newProject;
   }, []);
 
-  const addScheduledList = useCallback((name: string, scheduledTime: string) => {
-    const newProject: Project = {
-      id: generateId(),
-      name,
-      color: SCHEDULED_LIST_COLOR,
-      order: Date.now(),
-      createdAt: new Date().toISOString(),
-      isScheduled: true,
-      scheduledTime,
-      lastResetDate: null,
-    };
-    setProjects(prev => [...prev, newProject]);
-    return newProject;
-  }, []);
+  const addScheduledList = useCallback(
+    (name: string, scheduledTime: string, repeatDays?: number[]) => {
+      const newProject: Project = {
+        id: generateId(),
+        name,
+        color: SCHEDULED_LIST_COLOR,
+        order: Date.now(),
+        createdAt: new Date().toISOString(),
+        isScheduled: true,
+        scheduledTime,
+        repeatDays: repeatDays && repeatDays.length > 0 ? repeatDays : undefined,
+        lastResetDate: null,
+      };
+      setProjects(prev => [...prev, newProject]);
+      return newProject;
+    },
+    []
+  );
 
   const updateProject = useCallback((id: string, updates: Partial<Omit<Project, 'id' | 'createdAt'>>) => {
     setProjects(prev => prev.map(p => (p.id === id ? { ...p, ...updates } : p)));

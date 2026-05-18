@@ -37,3 +37,28 @@ export function matchesDateFilter(
 export function todayISO(): string {
   return format(new Date(), 'yyyy-MM-dd');
 }
+
+export function formatScheduledTime(time: string): string {
+  const [hStr, mStr] = time.split(':');
+  const h = parseInt(hStr, 10);
+  const m = parseInt(mStr, 10);
+  const period = h >= 12 ? 'PM' : 'AM';
+  const display = h === 0 ? 12 : h > 12 ? h - 12 : h;
+  return `${display}:${m.toString().padStart(2, '0')} ${period}`;
+}
+
+const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+export function formatRepeatDays(days: number[] | undefined): string {
+  if (!days || days.length === 0 || days.length === 7) return 'Daily';
+  const sorted = [...days].sort((a, b) => a - b);
+  const key = sorted.join(',');
+  if (key === '1,2,3,4,5') return 'Weekdays';
+  if (key === '0,6') return 'Weekends';
+  return sorted.map(d => DAY_LABELS[d]).join(', ');
+}
+
+export function repeatMatchesToday(days: number[] | undefined, date: Date): boolean {
+  if (!days || days.length === 0) return true;
+  return days.includes(date.getDay());
+}

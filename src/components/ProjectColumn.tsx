@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import type { Task, Project, Filters } from '../types';
-import { matchesDateFilter } from '../utils/dateUtils';
+import { matchesDateFilter, formatScheduledTime, formatRepeatDays } from '../utils/dateUtils';
 import TaskCard from './TaskCard';
 
 interface ProjectColumnProps {
@@ -57,15 +57,9 @@ export default function ProjectColumn({
 
   const sortableIds = filtered.map(t => t.id);
 
-  const scheduledTimeDisplay = (() => {
-    if (!project.isScheduled || !project.scheduledTime) return null;
-    const [hStr, mStr] = project.scheduledTime.split(':');
-    const h = parseInt(hStr, 10);
-    const m = parseInt(mStr, 10);
-    const period = h >= 12 ? 'PM' : 'AM';
-    const display = h === 0 ? 12 : h > 12 ? h - 12 : h;
-    return `${display}:${m.toString().padStart(2, '0')} ${period}`;
-  })();
+  const scheduledLabel = project.isScheduled && project.scheduledTime
+    ? `${formatRepeatDays(project.repeatDays)} · ${formatScheduledTime(project.scheduledTime)}`
+    : null;
 
   return (
     <div className="flex flex-col min-w-72 w-72 flex-shrink-0">
@@ -81,9 +75,9 @@ export default function ProjectColumn({
         )}
         <h3 className={`font-semibold text-sm flex-1 ${project.isScheduled ? 'text-purple-700' : 'text-gray-800'}`}>
           {project.name}
-          {scheduledTimeDisplay && (
+          {scheduledLabel && (
             <span className="ml-1.5 text-[10px] font-normal text-purple-500">
-              Daily · {scheduledTimeDisplay}
+              {scheduledLabel}
             </span>
           )}
         </h3>

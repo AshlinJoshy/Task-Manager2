@@ -97,7 +97,7 @@ export default function App() {
         activeProjectId={activeProjectId}
         onSelectProject={setActiveProjectId}
         onAddProject={(name, color) => addProject(name, color)}
-        onAddScheduledList={addScheduledList}
+        onAddScheduledList={(name, time, days) => addScheduledList(name, time, days)}
         onDeleteProject={deleteProject}
         activeFilter={dateFilter}
         onFilterChange={f => setFilters(prev => ({ ...prev, date: f }))}
