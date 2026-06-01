@@ -4,7 +4,7 @@ import {
   PointerSensor,
   useSensor,
   useSensors,
-  closestCenter,
+  closestCorners,
   DragOverlay,
   useDroppable,
 } from '@dnd-kit/core';
@@ -224,21 +224,23 @@ export default function WeekView({
     const taskId = active.id as string;
     const overId = over.id as string;
 
+    const task = tasks.find(t => t.id === taskId);
+    if (!task) return;
+
+    let newDueDate: string | null;
     if (overId.startsWith('day-')) {
-      const newDate = overId.replace('day-', '');
-      const task = tasks.find(t => t.id === taskId);
-      if (task && task.dueDate !== newDate) {
-        onUpdateTask(taskId, { dueDate: newDate });
-      }
-      return;
+      newDueDate = overId.replace('day-', '');
+    } else if (overId === 'unscheduled-zone') {
+      newDueDate = null;
+    } else {
+      // Dropped on another task — inherit its date bucket
+      const overTask = tasks.find(t => t.id === overId);
+      if (!overTask) return;
+      newDueDate = overTask.dueDate;
     }
 
-    if (overId === 'unscheduled-zone') {
-      const task = tasks.find(t => t.id === taskId);
-      if (task && task.dueDate !== null) {
-        onUpdateTask(taskId, { dueDate: null });
-      }
-    }
+    if (task.dueDate === newDueDate) return;
+    onUpdateTask(taskId, { dueDate: newDueDate });
   }
 
   const weekLabel = `${format(currentWeek, 'MMM d')} – ${format(addDays(currentWeek, 6), 'MMM d, yyyy')}`;
@@ -246,7 +248,7 @@ export default function WeekView({
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCenter}
+      collisionDetection={closestCorners}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
