@@ -12,6 +12,11 @@ dist
 dist-ssr
 *.local
 
+# Env files (publishable key is safe in browser, but keep .env out of git for hygiene)
+.env
+.env.*
+!.env.example
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

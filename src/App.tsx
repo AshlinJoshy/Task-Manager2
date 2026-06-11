@@ -1,20 +1,51 @@
 import { useState, useCallback } from 'react';
 import type { Task, FilterDate, ViewMode } from './types';
 import { useTaskManager } from './hooks/useTaskManager';
+import { useAuth } from './hooks/useAuth';
 import Sidebar from './components/Sidebar';
 import ProjectBoard from './components/ProjectBoard';
 import WeekView from './components/WeekView';
 import FilterBar from './components/FilterBar';
 import TaskModal from './components/TaskModal';
+import AuthScreen from './components/AuthScreen';
 import { matchesDateFilter } from './utils/dateUtils';
 
 export default function App() {
+  const { session, loading: authLoading, signOut } = useAuth();
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="text-sm text-gray-400">Loading…</div>
+      </div>
+    );
+  }
+
+  if (!session) return <AuthScreen />;
+
+  return (
+    <AuthedApp
+      userId={session.user.id}
+      email={session.user.email ?? ''}
+      onSignOut={signOut}
+    />
+  );
+}
+
+interface AuthedAppProps {
+  userId: string;
+  email: string;
+  onSignOut: () => void;
+}
+
+function AuthedApp({ userId, email, onSignOut }: AuthedAppProps) {
   const {
     projects,
     tasks,
     filters,
     activeProjectId,
     OTHER_PROJECT_ID,
+    loading,
     setFilters,
     setActiveProjectId,
     addProject,
@@ -27,7 +58,7 @@ export default function App() {
     uncompleteTask,
     reorderTasks,
     moveTask,
-  } = useTaskManager();
+  } = useTaskManager(userId);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
@@ -70,9 +101,16 @@ export default function App() {
     [deleteTask]
   );
 
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="text-sm text-gray-400">Loading your tasks…</div>
+      </div>
+    );
+  }
+
   const dateFilter: FilterDate = activeProjectId ? 'all' : filters.date;
 
-  // Compute filter counts
   const visibleTasks = tasks.filter(t => {
     const inProject = activeProjectId ? t.projectId === activeProjectId : true;
     if (!inProject) return false;
@@ -104,6 +142,8 @@ export default function App() {
         activeFilter={dateFilter}
         onFilterChange={f => setFilters(prev => ({ ...prev, date: f }))}
         otherProjectId={OTHER_PROJECT_ID}
+        email={email}
+        onSignOut={onSignOut}
       />
 
       <main className="flex flex-col flex-1 overflow-hidden">
