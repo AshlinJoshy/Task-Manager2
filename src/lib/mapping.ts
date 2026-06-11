@@ -2,7 +2,6 @@ import type { Task, Project } from '../types';
 
 export interface ProjectRow {
   id: string;
-  user_id: string;
   name: string;
   color: string;
   position: number;
@@ -15,7 +14,6 @@ export interface ProjectRow {
 
 export interface TaskRow {
   id: string;
-  user_id: string;
   project_id: string;
   title: string;
   description: string;
@@ -42,8 +40,8 @@ export function projectFromRow(r: ProjectRow): Project {
   };
 }
 
-export function projectToRow(p: Partial<Project>, userId: string): Partial<ProjectRow> {
-  const row: Partial<ProjectRow> = { user_id: userId };
+export function projectToRow(p: Partial<Project>): Partial<ProjectRow> {
+  const row: Partial<ProjectRow> = {};
   if (p.id !== undefined) row.id = p.id;
   if (p.name !== undefined) row.name = p.name;
   if (p.color !== undefined) row.color = p.color;
@@ -71,8 +69,8 @@ export function taskFromRow(r: TaskRow): Task {
   };
 }
 
-export function taskToRow(t: Partial<Task>, userId: string): Partial<TaskRow> {
-  const row: Partial<TaskRow> = { user_id: userId };
+export function taskToRow(t: Partial<Task>): Partial<TaskRow> {
+  const row: Partial<TaskRow> = {};
   if (t.id !== undefined) row.id = t.id;
   if (t.projectId !== undefined) row.project_id = t.projectId;
   if (t.title !== undefined) row.title = t.title;
