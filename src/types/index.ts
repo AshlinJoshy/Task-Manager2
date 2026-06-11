@@ -21,12 +21,17 @@ export interface Project {
   color: string;
   order: number;
   createdAt: string;
+  isScheduled?: boolean;
+  scheduledTime?: string | null; // "HH:MM" 24-hour format
+  repeatDays?: number[]; // 0=Sun..6=Sat. undefined or all 7 = every day
+  lastResetDate?: string | null; // YYYY-MM-DD of last daily reset
 }
 
 export type FilterDate = 'all' | 'today' | 'tomorrow' | 'this_week' | 'overdue' | 'unscheduled';
 export type FilterPriority = 'all' | Priority;
 export type FilterCategory = 'all' | Category;
 export type FilterStatus = 'all' | 'active' | 'completed';
+export type ViewMode = 'list' | 'week';
 
 export interface Filters {
   date: FilterDate;
