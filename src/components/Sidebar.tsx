@@ -18,8 +18,6 @@ interface SidebarProps {
   activeFilter: FilterDate;
   onFilterChange: (f: FilterDate) => void;
   otherProjectId: string;
-  email?: string;
-  onSignOut?: () => void;
 }
 
 const DATE_FILTERS: { label: string; value: FilterDate; icon: string }[] = [
@@ -54,8 +52,6 @@ export default function Sidebar({
   activeFilter,
   onFilterChange,
   otherProjectId,
-  email,
-  onSignOut,
 }: SidebarProps) {
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState('');
@@ -358,21 +354,6 @@ export default function Sidebar({
           })}
         </div>
       </div>
-
-      {/* Profile / sign-out */}
-      {email && onSignOut && (
-        <div className="border-t border-gray-100 px-4 py-3 flex items-center gap-2">
-          <div className="flex-1 min-w-0">
-            <p className="text-xs text-gray-400 leading-tight">Signed in as</p>
-            <p className="text-xs font-medium text-gray-600 truncate" title={email}>{email}</p>
-          </div>
-          <button
-            onClick={onSignOut}
-            className="text-xs text-gray-400 hover:text-gray-700 px-2 py-1 rounded hover:bg-gray-100"
-            title="Sign out"
-          >Sign out</button>
-        </div>
-      )}
 
       {/* Delete Confirmation Modal */}
       {deleteConfirm && (

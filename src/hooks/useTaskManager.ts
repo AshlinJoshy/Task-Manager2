@@ -30,9 +30,7 @@ function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 }
 
-async function migrateLocalStorage(
-  userId: string
-): Promise<{ projects: ProjectRow[]; tasks: TaskRow[] } | null> {
+async function migrateLocalStorage(): Promise<{ projects: ProjectRow[]; tasks: TaskRow[] } | null> {
   const projRaw = localStorage.getItem('tm_projects');
   const taskRaw = localStorage.getItem('tm_tasks');
   if (!projRaw && !taskRaw) return null;
@@ -47,13 +45,11 @@ async function migrateLocalStorage(
   }
   if (localProjects.length === 0 && localTasks.length === 0) return null;
 
-  // Remap old (non-UUID) ids to UUIDs
   const idMap = new Map<string, string>();
   for (const p of localProjects) idMap.set(p.id, generateId());
 
   const projRows: ProjectRow[] = localProjects.map(p => ({
     id: idMap.get(p.id)!,
-    user_id: userId,
     name: p.name,
     color: p.color,
     position: p.order ?? 0,
@@ -68,7 +64,6 @@ async function migrateLocalStorage(
     .filter(t => idMap.has(t.projectId))
     .map(t => ({
       id: generateId(),
-      user_id: userId,
       project_id: idMap.get(t.projectId)!,
       title: t.title,
       description: t.description ?? '',
@@ -101,7 +96,7 @@ async function migrateLocalStorage(
   return { projects: projRows, tasks: taskRows };
 }
 
-export function useTaskManager(userId: string) {
+export function useTaskManager() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
@@ -111,7 +106,6 @@ export function useTaskManager(userId: string) {
 
   // Load + bootstrap + one-time migration
   useEffect(() => {
-    if (!userId) return;
     let cancelled = false;
 
     async function load() {
@@ -130,7 +124,7 @@ export function useTaskManager(userId: string) {
       let taskRows = ((taskRes.data as TaskRow[] | null) ?? []).slice();
 
       if (projRows.length === 0) {
-        const migrated = await migrateLocalStorage(userId);
+        const migrated = await migrateLocalStorage();
         if (migrated) {
           projRows = migrated.projects.slice();
           taskRows = migrated.tasks.slice();
@@ -141,7 +135,6 @@ export function useTaskManager(userId: string) {
       if (!other) {
         const row = {
           id: generateId(),
-          user_id: userId,
           name: OTHER_PROJECT_NAME,
           color: OTHER_PROJECT_COLOR,
           position: 9999,
@@ -173,11 +166,10 @@ export function useTaskManager(userId: string) {
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, []);
 
   // Refetch on window focus
   useEffect(() => {
-    if (!userId) return;
     async function refetch() {
       const [p, t] = await Promise.all([
         supabase.from('projects').select('*'),
@@ -189,11 +181,11 @@ export function useTaskManager(userId: string) {
     }
     window.addEventListener('focus', refetch);
     return () => window.removeEventListener('focus', refetch);
-  }, [userId]);
+  }, []);
 
   // Daily reset for scheduled lists
   useEffect(() => {
-    if (!userId || !otherProjectId) return;
+    if (!otherProjectId) return;
 
     async function checkAndReset() {
       const now = new Date();
@@ -242,34 +234,31 @@ export function useTaskManager(userId: string) {
     checkAndReset();
     const interval = setInterval(checkAndReset, 30_000);
     return () => clearInterval(interval);
-  }, [userId, otherProjectId]);
+  }, [otherProjectId]);
 
   // -- Projects --
 
-  const addProject = useCallback(
-    (name: string, color: string) => {
-      const newProject: Project = {
-        id: generateId(),
-        name,
-        color,
-        order: Date.now(),
-        createdAt: new Date().toISOString(),
-      };
-      setProjects(prev => [...prev, newProject]);
-      supabase
-        .from('projects')
-        .insert(projectToRow(newProject, userId))
-        .then(({ error }) => {
-          if (error) {
-            console.error('addProject failed', error);
-            setProjects(prev => prev.filter(p => p.id !== newProject.id));
-            alert('Failed to add project: ' + error.message);
-          }
-        });
-      return newProject;
-    },
-    [userId]
-  );
+  const addProject = useCallback((name: string, color: string) => {
+    const newProject: Project = {
+      id: generateId(),
+      name,
+      color,
+      order: Date.now(),
+      createdAt: new Date().toISOString(),
+    };
+    setProjects(prev => [...prev, newProject]);
+    supabase
+      .from('projects')
+      .insert(projectToRow(newProject))
+      .then(({ error }) => {
+        if (error) {
+          console.error('addProject failed', error);
+          setProjects(prev => prev.filter(p => p.id !== newProject.id));
+          alert('Failed to add project: ' + error.message);
+        }
+      });
+    return newProject;
+  }, []);
 
   const addScheduledList = useCallback(
     (name: string, scheduledTime: string, repeatDays?: number[]) => {
@@ -287,7 +276,7 @@ export function useTaskManager(userId: string) {
       setProjects(prev => [...prev, newProject]);
       supabase
         .from('projects')
-        .insert(projectToRow(newProject, userId))
+        .insert(projectToRow(newProject))
         .then(({ error }) => {
           if (error) {
             console.error('addScheduledList failed', error);
@@ -297,7 +286,7 @@ export function useTaskManager(userId: string) {
         });
       return newProject;
     },
-    [userId]
+    []
   );
 
   const deleteProject = useCallback(
@@ -355,7 +344,7 @@ export function useTaskManager(userId: string) {
       setTasks(prev => [...prev, newTask]);
       supabase
         .from('tasks')
-        .insert(taskToRow(newTask, userId))
+        .insert(taskToRow(newTask))
         .then(({ error }) => {
           if (error) {
             console.error('addTask failed', error);
@@ -365,7 +354,7 @@ export function useTaskManager(userId: string) {
         });
       return newTask;
     },
-    [userId]
+    []
   );
 
   const updateTask = useCallback(
@@ -380,11 +369,9 @@ export function useTaskManager(userId: string) {
           return t;
         })
       );
-      const row = taskToRow(updates, userId);
-      delete row.user_id;
       supabase
         .from('tasks')
-        .update(row)
+        .update(taskToRow(updates))
         .eq('id', id)
         .then(({ error }) => {
           if (error) {
@@ -397,7 +384,7 @@ export function useTaskManager(userId: string) {
           }
         });
     },
-    [userId]
+    []
   );
 
   const deleteTask = useCallback((id: string) => {
@@ -434,53 +421,46 @@ export function useTaskManager(userId: string) {
     [updateTask]
   );
 
-  const reorderTasks = useCallback(
-    (projectId: string, orderedIds: string[]) => {
-      setTasks(prev =>
-        prev.map(t => {
-          if (t.projectId !== projectId) return t;
-          const idx = orderedIds.indexOf(t.id);
-          return idx === -1 ? t : { ...t, order: idx };
-        })
-      );
-      // Persist new positions (best-effort, one row per task)
-      orderedIds.forEach((id, idx) => {
-        supabase.from('tasks').update({ position: idx }).eq('id', id).then(({ error }) => {
-          if (error) console.error('reorder persist failed', error);
-        });
+  const reorderTasks = useCallback((projectId: string, orderedIds: string[]) => {
+    setTasks(prev =>
+      prev.map(t => {
+        if (t.projectId !== projectId) return t;
+        const idx = orderedIds.indexOf(t.id);
+        return idx === -1 ? t : { ...t, order: idx };
+      })
+    );
+    orderedIds.forEach((id, idx) => {
+      supabase.from('tasks').update({ position: idx }).eq('id', id).then(({ error }) => {
+        if (error) console.error('reorder persist failed', error);
       });
-    },
-    []
-  );
+    });
+  }, []);
 
-  const moveTask = useCallback(
-    (taskId: string, toProjectId: string, newOrder?: number) => {
-      let prevTask: Task | undefined;
-      setTasks(prev =>
-        prev.map(t => {
-          if (t.id === taskId) {
-            prevTask = t;
-            return { ...t, projectId: toProjectId, order: newOrder ?? t.order };
-          }
-          return t;
-        })
-      );
-      const update: Partial<TaskRow> = { project_id: toProjectId };
-      if (newOrder !== undefined) update.position = newOrder;
-      supabase
-        .from('tasks')
-        .update(update)
-        .eq('id', taskId)
-        .then(({ error }) => {
-          if (error && prevTask) {
-            const restored = prevTask;
-            setTasks(prev => prev.map(t => (t.id === taskId ? restored : t)));
-            alert('Failed to move task: ' + error.message);
-          }
-        });
-    },
-    []
-  );
+  const moveTask = useCallback((taskId: string, toProjectId: string, newOrder?: number) => {
+    let prevTask: Task | undefined;
+    setTasks(prev =>
+      prev.map(t => {
+        if (t.id === taskId) {
+          prevTask = t;
+          return { ...t, projectId: toProjectId, order: newOrder ?? t.order };
+        }
+        return t;
+      })
+    );
+    const update: Partial<TaskRow> = { project_id: toProjectId };
+    if (newOrder !== undefined) update.position = newOrder;
+    supabase
+      .from('tasks')
+      .update(update)
+      .eq('id', taskId)
+      .then(({ error }) => {
+        if (error && prevTask) {
+          const restored = prevTask;
+          setTasks(prev => prev.map(t => (t.id === taskId ? restored : t)));
+          alert('Failed to move task: ' + error.message);
+        }
+      });
+  }, []);
 
   const sortedProjects = [...projects].sort((a, b) => a.order - b.order);
 
